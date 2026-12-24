@@ -95,6 +95,9 @@ function torsoPaint(p, n) {
   return WHITE;
 }
 
+/** ขนหน้าสั้นและเรียบ ไล่สีนุ่ม ๆ ไม่มีริ้ว เพราะริ้วบนหน้าจะดูเป็นลายขีด */
+const faceFur = p => mix3(FUR_DARK, FUR, 0.35 + 0.4 * smooth(0.1, 0.3, p[2]) + 0.25 * smooth(0.1, 0.28, p[1]));
+
 /** แต้มขาวกลางอกที่บังเอิญคล้ายหัวใจ: เอียงนิด สองข้างไม่เท่ากัน ขอบรุ่ยตามแนวขน ค่าบวกคืออยู่ในแต้ม */
 function chestHeart(p) {
   if (p[2] < 0.12) return -1;
@@ -114,7 +117,7 @@ const COATS = {
   khaifu: {
     head: p => { // ปากดำ มีขาวนิดเดียวใต้คาง
       const chin = Math.min(0.036 - Math.abs(p[0]), -0.045 - p[1], p[2] - 0.15) + wob(p, 60) * 0.02;
-      return mix3(p[2] > 0.24 ? mix3(blackFur(p), SHEEN, 0.35) : blackFur(p), FROST, smooth(0, 0.01, chin) * 0.95);
+      return mix3(faceFur(p), FROST, smooth(0, 0.01, chin) * 0.95);
     },
     torso: p => mix3(blackFur(p), FROST, smooth(-0.004, 0.009, chestHeart(p)) * 0.95), torsoCell: 0.0105, // ละเอียดพอให้เห็นทรงหัวใจ
     rough: 0.024,
