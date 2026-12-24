@@ -8,9 +8,12 @@ button { font: 700 16px/1 Mali, sans-serif; color: var(--ink); background: var(-
 button:hover { background: #ffe9b4; } button:active { transform: translateY(2px); } button:focus-visible { outline: 4px solid var(--yolk); outline-offset: 2px; }
 
 #title { position: fixed; left: clamp(20px, 6vw, 88px); top: 50%; transform: translateY(-50%); width: min(430px, calc(100vw - 40px)); display: grid; gap: 14px; justify-items: start; color: #fff; text-shadow: 0 2px 0 #24485fcc, 0 0 18px #1d405a99; transition: opacity .6s; }
-#title svg { width: 104px; filter: drop-shadow(0 4px 0 #24485f66); }
+#title > svg { width: 104px; filter: drop-shadow(0 4px 0 #24485f66); }
 h1 { font-size: clamp(42px, 6vw, 68px); line-height: 1.25; font-weight: 700; }
 #title p { font-size: 18px; max-width: 24em; }
+#pick { display: none; gap: 10px; } .ready #pick { display: flex; }
+#pick button { display: grid; justify-items: center; gap: 4px; padding: 10px 18px 12px; border-width: 3px; border-radius: 20px; font-size: 18px; text-shadow: none; } #pick svg { width: 76px; filter: none; }
+#pick button[aria-pressed=true] { background: var(--yolk); box-shadow: 0 5px 0 var(--line); }
 #start { font-size: 21px; min-height: 58px; padding: 0 30px; background: var(--yolk); border-width: 3px; box-shadow: 0 5px 0 var(--line); display: none; }
 #start:hover { background: #ffc44d; } .ready #start { display: block; } .ready #loading { display: none; }
 #loading { width: 260px; display: grid; gap: 6px; } #loading > div { height: 14px; border: 2px solid var(--line); border-radius: 9px; background: var(--paper); overflow: hidden; } #bar { display: block; height: 100%; width: 0; background: var(--yolk); transition: width .2s; }
@@ -28,7 +31,7 @@ h1 { font-size: clamp(42px, 6vw, 68px); line-height: 1.25; font-weight: 700; }
 
 #journal { position: fixed; inset: 0; display: none; place-items: center; background: #2c4a3ccc; padding: 16px; } #journal.on { display: grid; }
 .page { background: var(--paper); border: 3px solid var(--line); border-radius: 22px; width: min(980px, 100%); max-height: 100%; overflow: auto; padding: 20px 26px 26px; } .page header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; } h2 { font-size: 27px; line-height: 1.3; } h3 { font-size: 19px; margin: 0 0 6px; } ul + h3 { margin-top: 16px; }
-.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px; } #bigMap { width: 100%; border: 2px solid var(--line); border-radius: 14px; display: block; } #eggNote { margin: 10px 0; } #reset { font-size: 15px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px; } #bigMap { width: 100%; border: 2px solid var(--line); border-radius: 14px; display: block; } #eggNote { margin: 10px 0; } #reset, #change { font-size: 15px; margin-bottom: 8px; }
 .cols li { display: grid; padding: 5px 0; border-bottom: 1px solid #3d2a2226; font-size: 15px; line-height: 1.45; } .cols li:not(.done) { color: #7b675b; } .cols li.done strong { color: #a83220; }
 
 @media (pointer: coarse) {
@@ -37,8 +40,13 @@ h1 { font-size: clamp(42px, 6vw, 68px); line-height: 1.25; font-weight: 700; }
   #speech { bottom: 184px; }
 }
 @media (max-width: 760px) {
-  #title { top: auto; bottom: 26px; transform: none; gap: 9px; } #title svg { width: 68px; } #title p { font-size: 16px; }
+  #title { top: auto; bottom: 26px; transform: none; gap: 9px; } #title > svg { display: none; } #pick svg { width: 58px; } #pick button { padding: 6px 14px 9px; } #title p { font-size: 16px; }
   #score { left: 10px; top: 10px; gap: 5px; flex-direction: column; } #score li { padding: 1px 10px; font-size: 14px; justify-content: space-between; } #corner { right: 10px; top: 10px; } #mini { width: 104px; height: 104px; } #corner > div { flex-wrap: wrap; justify-content: end; max-width: 190px; } #toast { top: 190px; }
   .cols { grid-template-columns: minmax(0, 1fr); } .page { padding: 14px 16px 20px; } h2 { font-size: 21px; }
+}
+@media (max-height: 480px) {
+  #title { top: 0; bottom: 0; transform: none; width: min(560px, calc(100vw - 40px)); padding: 10px 0; gap: 8px 12px; grid-template-columns: auto 1fr; align-content: center; align-items: center; overflow: auto; }
+  #title > svg, #title > p:not(#touchHelp) { display: none; } h1, #loading, #help, #touchHelp { grid-column: 1 / -1; }
+  h1 { font-size: 34px; } #pick svg { width: 46px; } #pick button { padding: 5px 12px 8px; } #title #touchHelp, #help { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }

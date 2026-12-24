@@ -1,5 +1,5 @@
 // กติกาเกมและฟิสิกส์ของไข่ดาว: ฟังก์ชันล้วน ทดสอบได้ด้วย node --test
-import { BOUND, EGGS, FRIENDS, PLACES, WATER_Y, clamp, lerp, terrain } from './layout.js';
+import { BOUND, EGGS, FRIENDS, HEROES, PLACES, WATER_Y, clamp, lerp, terrain } from './layout.js';
 
 export const STEP = 0.35;        // ความสูงที่ก้าวขึ้นได้เองโดยไม่ต้องกระโดด
 export const RADIUS = 0.32;
@@ -100,6 +100,10 @@ export function stepDog(dog, input, dt, colliders) {
   dog.wading = dog.grounded && terrain(dog.x, dog.z) < WATER_Y - 0.12 && dog.y < WATER_Y;
   return dog;
 }
+
+export const heroById = id => HEROES.find(h => h.id === id) ?? HEROES[0];
+/** แต่ละตัวมีเซฟของตัวเอง ไข่ดาวใช้ชื่อเดิมเพื่อให้เซฟเก่ายังโหลดได้ */
+export const saveKey = id => (heroById(id) === HEROES[0] ? 'khaidao-walk-v1' : `khaidao-walk-v1-${id}`);
 
 const KINDS = { places: PLACES, friends: FRIENDS, eggs: EGGS };
 

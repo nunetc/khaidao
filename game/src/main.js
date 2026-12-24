@@ -1,9 +1,9 @@
-// วงรอบหลักของเกม: ผู้เล่นเป็นไข่ดาว ออกเดินเล่นเองทั้งหมู่บ้าน
+// วงรอบหลักของเกม: ผู้เล่นเป็นไข่ดาวหรือไข่ฟู ออกเดินเล่นเองทั้งหมู่บ้าน
 import * as THREE from 'three/webgpu';
 import { dot, float, length, mix, pass, screenUV, smoothstep, vec3, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { FRIENDS, PLACES, RAIL_Z, WATER_Y, WORLD, clamp, riverDist, staticColliders, terrain } from './layout.js';
-import { Journal, angleTo, eggAt, friendAt, newDog, placeAt, restoreDog, stepDog } from './logic.js';
+import { FRIENDS, HEROES, PLACES, RAIL_Z, WATER_Y, WORLD, clamp, riverDist, speak, staticColliders, terrain } from './layout.js';
+import { Journal, angleTo, eggAt, friendAt, heroById, newDog, placeAt, restoreDog, saveKey, stepDog } from './logic.js';
 import { TIMES, U, blendTime, glowMaterial, hemi, paintMaterial, sceneFog, sun } from './paint.js';
 import { Builder } from './builder.js';
 import { buildVillage } from './village.js';
@@ -13,13 +13,16 @@ import { makeDog } from './dog.js';
 import { Sound } from './audio.js';
 
 const $ = id => document.getElementById(id);
-const SAVE = 'khaidao-walk-v1';
-const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) ?? {}; } catch { return {}; } };
-const store = () => { try { localStorage.setItem(SAVE, JSON.stringify({ journal, x: dog.x, y: dog.y, z: dog.z, time: timeIndex, muted: sound.muted })); } catch { /* บางเบราว์เซอร์ไม่ให้เก็บ เกมยังเล่นต่อได้ */ } };
+const HERO = 'khaidao-hero';
+const load = id => { try { return JSON.parse(localStorage.getItem(saveKey(id))) ?? {}; } catch { return {}; } };
+const lastHero = () => { try { return localStorage.getItem(HERO); } catch { return null; } };
+const store = () => { try { localStorage.setItem(HERO, who.id); localStorage.setItem(saveKey(who.id), JSON.stringify({ journal, x: dog.x, y: dog.y, z: dog.z, time: timeIndex, muted: sound.muted })); } catch { /* บางเบราว์เซอร์ไม่ให้เก็บ เกมยังเล่นต่อได้ */ } };
 
-const saved = load(), sound = new Sound();
+let who = heroById(lastHero()), saved = load(who.id);
+const models = {}, sound = new Sound();
 sound.muted = saved.muted === true;
-let journal = new Journal(saved.journal), timeIndex = Number.isInteger(saved.time) && TIMES[saved.time] ? saved.time : 0;
+const savedTime = s => (Number.isInteger(s.time) && TIMES[s.time] ? s.time : 0);
+let journal = new Journal(saved.journal), timeIndex = savedTime(saved);
 let dog, scene, camera, renderer, pipeline, hero, actors, colliders, ground, grass, sky, dust, glowFx;
 let playing = false, paused = false;
 
@@ -27,7 +30,7 @@ const nextFrame = () => new Promise(r => setTimeout(r, 0));
 async function step(pct, text) { $('bar').style.width = pct + '%'; $('loadText').textContent = text; await nextFrame(); }
 
 async function build() {
-  await step(5, 'ปลุกไข่ดาว');
+  await step(5, `ปลุก${who.name}`);
   renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: location.search === '?webgl' });
   await renderer.init();
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -57,7 +60,7 @@ async function build() {
   sky = makeSky(); scene.add(sky.group);
   await step(88, 'ชวนเพื่อน ๆ มา');
   actors = makeActors(scene, paint, glow); colliders.push(actors.trainBox);
-  hero = makeDog(); scene.add(hero.root);
+  hero = models[who.id] = makeDog(who.id); scene.add(hero.root);
   dust = new Particles(500, false); glowFx = new Particles(1600, true); scene.add(dust.mesh, glowFx.mesh);
   for (const e of actors.eggs) e.g.visible = !journal.has('eggs', e.id);
 
@@ -70,7 +73,7 @@ async function build() {
   out = out.mul(mix(float(1), float(0.78), smoothstep(0.45, 0.95, length(screenUV.sub(0.5)).mul(1.25)))); // ขอบภาพเข้มแบบแผ่นฟิล์ม
   pipeline.outputNode = vec4(out, 1);
   resize(); addEventListener('resize', resize);
-  buildMap(); drawJournal(); setTimeLabel(); $('mute').setAttribute('aria-pressed', sound.muted);
+  buildMap(); showHero(); drawJournal(); setTimeLabel(); $('mute').setAttribute('aria-pressed', sound.muted);
   await step(100, 'พร้อมแล้ว');
 }
 
@@ -79,6 +82,29 @@ function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setPixelRatio(ratio); renderer.setSize(w, h);
   camera.aspect = w / h; camera.fov = w < h ? 60 : 48; camera.updateProjectionMatrix();
+}
+
+// ---- เลือกตัวละคร ----
+function showHero() {
+  $('gameName').textContent = `${who.name}เดินเล่น`; $('bookName').textContent = `สมุดบันทึกของ${who.name}`;
+  for (const h of HEROES) $('pick-' + h.id).setAttribute('aria-pressed', h.id === who.id);
+}
+/** สลับตัวละครที่หน้าแรก แต่ละตัวมีสมุด ตำแหน่ง และช่วงเวลาของตัวเอง */
+function pickHero(id) {
+  if (playing || id === who.id) return;
+  who = heroById(id); saved = load(id);
+  journal = new Journal(saved.journal); timeIndex = savedTime(saved); dayClock = 0; lineAt = {};
+  scene.remove(hero.root); hero = models[id] ??= makeDog(id); scene.add(hero.root);
+  Object.assign(dog, restoreDog(saved)); cam.init = false; hero.cheer(1.5);
+  for (const e of actors.eggs) e.g.visible = !journal.has('eggs', e.id);
+  showHero(); drawJournal(); setTimeLabel();
+}
+/** กลับหน้าแรกเพื่อเปลี่ยนตัว */
+function backToTitle() {
+  store(); if (paused) toggleJournal();
+  playing = false; hush(); clearTimeout(finaleSay); speech = sniffing = finale = 0; talking = lastPlace = null; dog.speed = 0;
+  for (const c of ['speech', 'toast', 'prompt']) $(c).classList.remove('on');
+  document.body.classList.remove('playing'); $('start').focus();
 }
 
 // ---- การบังคับ ----
@@ -102,7 +128,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
-const hush = () => sound.setPaused(paused || document.hidden);
+const hush = () => sound.setPaused(!playing || paused || document.hidden);
 addEventListener('visibilitychange', () => { keys.clear(); hush(); });
 
 let drag = null, stickId = null;
@@ -128,13 +154,15 @@ $('stage').addEventListener('lostpointercapture', release);
 $('stage').addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), 2.2, 11); }, { passive: false });
 
 const on = (id, fn) => $(id).addEventListener('click', e => { fn(); e.currentTarget.blur(); });
-on('start', () => { sound.start(); playing = true; document.body.classList.add('playing'); hero.cheer(1.5); say('ไข่ดาว', journal.count('places') ? 'กลับมาแล้ว! ไปเดินเล่นต่อกันเถอะ จมูกพร้อม ขาพร้อม' : 'วันนี้ประตูรั้วเปิดอยู่... งั้นเราออกไปเดินเล่นเองเลยแล้วกัน!', 6); });
+on('start', () => { sound.start(); playing = true; hush(); document.body.classList.add('playing'); hero.cheer(1.5); say(who.name, journal.count('places') ? 'กลับมาแล้ว! ไปเดินเล่นต่อกันเถอะ จมูกพร้อม ขาพร้อม' : 'วันนี้ประตูรั้วเปิดอยู่... งั้นเราออกไปเดินเล่นเองเลยแล้วกัน!', 6); });
 on('book', () => toggleJournal()); on('closeBook', () => toggleJournal()); on('mute', () => toggleMute()); on('clock', () => nextTime());
 // ปุ่มบนจอทำงานทันทีที่แตะ เพราะ click ไม่เกิดเมื่ออีกนิ้วลากจอยอยู่ ส่วน click ที่ detail = 0 มาจากคีย์บอร์ด
 for (const [id, fn] of [['bJump', () => { pressed.jump = true; }], ['bBark', bark], ['bSniff', sniff], ['bTalk', talk]]) {
   $(id).addEventListener('pointerdown', e => { e.preventDefault(); if (playing && !paused) fn(); });
   $(id).addEventListener('click', e => { if (e.detail === 0 && !e.pointerType && playing && !paused) fn(); });
 }
+for (const h of HEROES) $('pick-' + h.id).addEventListener('click', () => pickHero(h.id)); // ไม่ใช้ on เพราะต้องคงโฟกัสไว้ให้คีย์บอร์ด
+on('change', backToTitle);
 let sure = 0;
 on('reset', () => {
   if (Date.now() - sure > 4000) { sure = Date.now(); $('reset').textContent = 'แตะอีกครั้งเพื่อเริ่มวันใหม่'; return; }
@@ -144,7 +172,7 @@ on('reset', () => {
 
 // ---- สิ่งที่ไข่ดาวทำได้ ----
 let speech = 0, sniffing = 0, barked = 0, talking = null, finale = 0, lastPlace = null, dayClock = 0;
-const lineAt = {};
+let lineAt = {}, finaleSay = 0;
 function say(who, text, sec = 5) { $('who').textContent = who; $('line').textContent = text; $('speech').classList.add('on'); speech = sec; }
 function toast(title, text) { $('toastTitle').textContent = title; $('toastText').textContent = text; const t = $('toast'); t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 5200); }
 
@@ -155,21 +183,21 @@ function sniff() {
   if (sniffing > 0) return;
   sniffing = 1.5; sound.play('sniff');
   const n = journal.nearest(dog.x, dog.z);
-  if (!n) { say('ไข่ดาว', 'ฟุดฟิด... เจอครบหมดแล้วล่ะ เหลือแต่กลิ่นลมกับกลิ่นข้าว'); return; }
+  if (!n) { say(who.name, 'ฟุดฟิด... เจอครบหมดแล้วล่ะ เหลือแต่กลิ่นลมกับกลิ่นข้าว'); return; }
   const dx = (n.x - dog.x) / n.distance, dz = (n.z - dog.z) / n.distance, reach = Math.min(n.distance, 14);
   for (let i = 0; i < 46; i++) { // เส้นกลิ่นสีทองลอยไปทางของที่ยังไม่เจอ
     const s = i / 46 * reach, w = Math.sin(s * 0.9) * 0.45, x = dog.x + dx * s - dz * w, z = dog.z + dz * s + dx * w;
     glowFx.emit({ x, z, y: Math.max(terrain(x, z), WATER_Y, dog.y - 1) + 0.45 + Math.sin(s * 1.4) * 0.12, vx: dx * 0.7, vz: dz * 0.7, vy: 0.08, size: 0.2, life: 2.4 + i * 0.05, age: -i * 0.035, hex: '#ffc94a' });
   }
   const what = { places: 'กลิ่นที่ใหม่ ๆ', friends: 'กลิ่นคนใจดี', eggs: 'กลิ่นไข่' }[n.kind];
-  say('ไข่ดาว', `ฟุดฟิด ฟุดฟิด... ${what} อยู่ห่างไปราว ${Math.max(1, Math.round(n.distance))} เมตร ตามเส้นสีทองไปเลย`, 4);
+  say(who.name, `ฟุดฟิด ฟุดฟิด... ${what} อยู่ห่างไปราว ${Math.max(1, Math.round(n.distance))} เมตร ตามเส้นสีทองไปเลย`, 4);
 }
 
 function talk() {
   const f = friendAt(dog.x, dog.z);
   if (!f) return;
   const i = lineAt[f.id] ?? 0; lineAt[f.id] = (i + 1) % f.lines.length;
-  talking = f.id; say(f.name, f.lines[i], 6); sound.play(f.id === 'tora' ? 'meow' : 'talk'); hero.cheer(2.5);
+  talking = f.id; say(f.name, speak(f.lines[i], who), 6); sound.play(f.id === 'tora' ? 'meow' : 'talk'); hero.cheer(2.5);
   dog.yaw = Math.atan2(f.x - dog.x, f.z - dog.z);
   for (let k = 0; k < 7; k++) dust.emit({ x: dog.x + (Math.random() - 0.5) * 0.5, y: dog.y + 0.85, z: dog.z + (Math.random() - 0.5) * 0.5, vy: 0.5 + Math.random() * 0.4, size: 0.11, life: 1.4, hex: '#ff7f98' });
   if (journal.mark('friends', f.id)) { sound.play('place'); toast(`รู้จัก${f.name}แล้ว`, `เพื่อน ${journal.count('friends')} จาก ${journal.total('friends')}`); progress(); }
@@ -179,7 +207,7 @@ function progress() {
   drawJournal(); store();
   if (journal.claimFinale()) {
     store(); finale = 75; timeIndex = 3; dayClock = 0; setTimeLabel();
-    setTimeout(() => say('ไข่ดาว', 'ครบทุกที่ ทุกคน ทุกฟองแล้ว! เอ๊ะ... เสียงอะไรบนฟ้า สวยจังเลย!', 9), 3500);
+    finaleSay = setTimeout(() => say(who.name, 'ครบทุกที่ ทุกคน ทุกฟองแล้ว! เอ๊ะ... เสียงอะไรบนฟ้า สวยจังเลย!', 9), 3500);
   }
 }
 function nextTime() { timeIndex = (timeIndex + 1) % TIMES.length; dayClock = 0; setTimeLabel(); store(); }
@@ -191,7 +219,7 @@ function drawJournal() {
   for (const [k, id] of [['places', 'nPlaces'], ['eggs', 'nEggs'], ['friends', 'nFriends']]) $(id).textContent = `${journal.count(k)}/${journal.total(k)}`;
   const row = (done, a, b) => { const li = document.createElement('li'); li.className = done ? 'done' : ''; const s = document.createElement('strong'); s.textContent = done ? a : 'ยังไม่เจอ'; const p = document.createElement('span'); p.textContent = b; li.append(s, p); return li; };
   $('listPlaces').replaceChildren(...PLACES.map(p => { const d = journal.has('places', p.id); return row(d, p.name, d ? p.note : 'ลองใช้จมูกดมดูสิ'); }));
-  $('listFriends').replaceChildren(...FRIENDS.map(f => { const d = journal.has('friends', f.id); return row(d, f.name, d ? f.lines[0] : 'มีใครสักคนรอเล่นด้วยอยู่'); }));
+  $('listFriends').replaceChildren(...FRIENDS.map(f => { const d = journal.has('friends', f.id); return row(d, f.name, d ? speak(f.lines[0], who) : 'มีใครสักคนรอเล่นด้วยอยู่'); }));
   $('eggNote').textContent = journal.count('eggs') === journal.total('eggs') ? 'เจอไข่ครบทุกฟองแล้ว แม่ไก่ดีใจใหญ่เลย' : `เจอไข่ของแม่ไก่แล้ว ${journal.count('eggs')} ฟอง เหลืออีก ${journal.total('eggs') - journal.count('eggs')} ฟอง`;
 }
 
@@ -244,7 +272,7 @@ function moveCamera(dt) {
   eye.set(cam.look.x + dx * cam.real, cam.look.y + dy * cam.real, cam.look.z + dz * cam.real);
   eye.y = Math.max(eye.y, terrain(eye.x, eye.z) + 0.35, WATER_Y + 0.25);
   camera.position.copy(eye); cam.init = true;
-  camera.lookAt(cam.look.x, cam.look.y + (title ? 0.02 : innerWidth < innerHeight * 0.7 ? -0.45 : 0.28), cam.look.z); // จอแนวตั้งยกน้องขึ้นให้พ้นกล่องคำพูด
+  camera.lookAt(cam.look.x, cam.look.y + (title ? (innerWidth < 760 ? -0.3 : 0.02) : innerWidth < innerHeight * 0.7 ? -0.45 : 0.28), cam.look.z); // จอแนวตั้งยกน้องขึ้นให้พ้นกล่องคำพูด
   if (title && innerWidth > 760) camera.rotateY(0.2); // เว้นที่ด้านซ้ายให้ชื่อเกม
 }
 
@@ -353,5 +381,5 @@ function tick(now) {
 build().then(() => {
   document.body.classList.add('ready'); $('start').focus();
   last = performance.now(); renderer.setAnimationLoop(tick);
-  window.__game = { dog, cam, get journal() { return journal; }, renderer, get ratio() { return ratio; }, setTime(i) { timeIndex = i; blendTime(TIMES[i], 1); setTimeLabel(); }, progress, colliders, train(t) { trainTime = t; } };
+  window.__game = { dog, cam, get hero() { return who.id; }, get journal() { return journal; }, renderer, get ratio() { return ratio; }, setTime(i) { timeIndex = i; blendTime(TIMES[i], 1); setTimeLabel(); }, progress, colliders, train(t) { trainTime = t; } };
 }).catch(err => { console.error(err); $('loadText').textContent = 'เปิดเกมไม่ได้ เบราว์เซอร์นี้อาจไม่รองรับ WebGPU และ WebGL 2 ลองใช้ Chrome หรือ Edge รุ่นล่าสุด'; });
