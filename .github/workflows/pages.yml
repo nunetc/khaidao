@@ -23,6 +23,8 @@ jobs:
         with:
           node-version: 24
       - run: npm test
+      # ติดเลขเวอร์ชันท้ายชื่อไฟล์ ไม่งั้นเบราว์เซอร์จะใช้ไฟล์เก่าที่จำไว้ได้ถึง 10 นาที
+      - run: sh stamp.sh game "${GITHUB_SHA::8}"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: game
