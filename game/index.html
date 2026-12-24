@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ไข่ดาวเดินเล่น</title>
+<meta name="claude:search" content="เกม 3 มิติแนวเดินเล่นผ่อนคลาย ผู้เล่นเป็นไข่ดาว ลูกหมาขาวหน้าดำน้ำตาล ออกเดินเล่นเองในหมู่บ้านชนบทญี่ปุ่นหน้าร้อน ภาพสไตล์อนิเมะวาดมือ มีนาข้าว ศาลเจ้า สถานีรถไฟ ตามหาไข่ 10 ฟองและทำความรู้จักเพื่อน A cozy open-world puppy walking game in a Japanese countryside village, three.js WebGPU.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mali:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+"three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+"three/tsl":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="stage"></div>
+
+<main id="title">
+  <svg viewBox="0 0 120 92" aria-hidden="true"><path d="M20 38C16 16 42 4 60 11c20-10 46 4 42 26 14 14 4 38-18 38-14 14-36 12-46 0C14 78 4 54 20 38Z" fill="#fffdf6"/><circle cx="59" cy="43" r="20" fill="#ffb21e"/><path d="M48 38c2-5 6-8 11-8" stroke="#ffe19a" stroke-width="4" stroke-linecap="round" fill="none"/></svg>
+  <h1>ไข่ดาวเดินเล่น</h1>
+  <p>วันหนึ่งในหน้าร้อน ลูกหมาตัวหนึ่งออกจากบ้านไปสำรวจหมู่บ้านด้วยตัวเอง</p>
+  <div id="loading"><div><i id="bar"></i></div><span id="loadText" role="status">กำลังตื่น</span></div>
+  <button id="start">ออกไปเดินเล่น</button>
+  <dl id="help">
+    <div><dt>W A S D</dt><dd>เดิน</dd></div><div><dt>Shift</dt><dd>วิ่ง</dd></div><div><dt>Space</dt><dd>กระโดด</dd></div><div><dt>Q</dt><dd>ดมหาทาง</dd></div>
+    <div><dt>E</dt><dd>เข้าไปหาเพื่อน</dd></div><div><dt>F</dt><dd>เห่า</dd></div><div><dt>J</dt><dd>สมุดและแผนที่</dd></div><div><dt>ลากเมาส์</dt><dd>หันกล้อง</dd></div>
+  </dl>
+  <p id="touchHelp">ลากนิ้วซ้ายเพื่อเดิน ลากสุดเพื่อวิ่ง ลากนิ้วขวาเพื่อหันกล้อง</p>
+</main>
+
+<div id="hud">
+  <ul id="score">
+    <li><span>ที่เที่ยว</span><b id="nPlaces"></b></li><li><span>ไข่</span><b id="nEggs"></b></li><li><span>เพื่อน</span><b id="nFriends"></b></li>
+  </ul>
+  <div id="corner"><canvas id="mini" width="300" height="300" role="img" aria-label="แผนที่ย่อ"></canvas>
+    <div><button id="book">สมุด</button><button id="clock"></button><button id="mute" aria-pressed="false">ปิดเสียง</button></div></div>
+  <div id="toast" role="status"><strong id="toastTitle"></strong><span id="toastText"></span></div>
+  <div id="prompt"><kbd>E</kbd><span id="promptName"></span></div>
+  <div id="speech" role="status"><strong id="who"></strong><p id="line"></p></div>
+  <div id="pads"><button id="bTalk">ทัก</button><button id="bSniff">ดม</button><button id="bBark">เห่า</button><button id="bJump">โดด</button></div>
+  <div id="stick"><i id="knob"></i></div>
+</div>
+
+<section id="journal" aria-label="สมุดบันทึกของไข่ดาว" inert>
+  <div class="page">
+    <header><h2>สมุดบันทึกของไข่ดาว</h2><button id="closeBook">ปิดสมุด</button></header>
+    <div class="cols">
+      <div><canvas id="bigMap" width="840" height="840" role="img" aria-label="แผนที่หมู่บ้าน"></canvas><p id="eggNote"></p><button id="reset">เริ่มวันใหม่ตั้งแต่ต้น</button></div>
+      <div><h3>ที่ที่ไปมาแล้ว</h3><ul id="listPlaces"></ul><h3>เพื่อนของเรา</h3><ul id="listFriends"></ul></div>
+    </div>
+  </div>
+</section>
+<script>
+// ถ้าโหลดสคริปต์เกมหรือ three.js ไม่สำเร็จ โมดูลจะไม่ทำงานเลย จึงแจ้งจากตรงนี้
+function loadFailed() { document.getElementById('loadText').textContent = 'โหลดเกมไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วเปิดหน้านี้ใหม่อีกครั้ง'; }
+</script>
+<script type="module" src="src/main.js" onerror="loadFailed()"></script>
+</body>
+</html>
